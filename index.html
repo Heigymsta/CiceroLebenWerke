@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cicero – Leben und Werk im Zeitstrahl</title>
+<style>
+  :root{
+    --parch:#f4ecd8; --parch2:#ebdfc0; --ink:#2b2118;
+    --red:#8c2f1f; --blue:#1f4e6b; --gold:#b8892b; --bar:#3b2c1f;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{
+    display:flex;flex-direction:column;
+    font-family:Georgia,"Palatino Linotype",Palatino,serif;
+    color:var(--ink);background:var(--parch);
+  }
+  header{padding:12px 20px 8px;border-bottom:3px double var(--gold);background:var(--parch2)}
+  header h1{margin:0;font-size:1.5rem;letter-spacing:.02em}
+  header h1 small{font-weight:normal;color:#6b5a45;font-size:.95rem;margin-left:.5em}
+  header p{margin:4px 0 0;font-size:.88rem;color:#5b4a37}
+  .toolbar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:8px 20px;background:#efe4c7;border-bottom:1px solid #d8c79d;font-size:.85rem}
+  .legend{display:flex;gap:14px;align-items:center}
+  .legend i{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:5px;vertical-align:-2px}
+  .toolbar .sep{flex:1}
+  button{
+    font:inherit;font-size:.82rem;padding:4px 10px;border:1px solid #a58a52;border-radius:5px;
+    background:#fbf5e3;color:var(--ink);cursor:pointer
+  }
+  button:hover{background:#fff}
+  .jump{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  .jump span{color:#6b5a45}
+  #scroller{flex:1;min-height:0;overflow:auto;position:relative;cursor:grab;
+    background:
+      repeating-linear-gradient(0deg,rgba(120,90,40,.03) 0 2px,transparent 2px 4px),var(--parch)}
+  #scroller.dragging{cursor:grabbing;user-select:none}
+  #stage{position:relative}
+  #eras{position:sticky;top:0;z-index:40;height:30px;display:flex;box-shadow:0 2px 6px rgba(0,0,0,.18)}
+  .era{height:30px;line-height:30px;font-size:.8rem;font-weight:bold;color:#fff;white-space:nowrap;overflow:hidden;
+    padding:0 10px;border-right:2px solid var(--parch)}
+  .era span{position:sticky;left:8px}
+  #canvas{position:relative}
+  .divider{position:absolute;top:0;bottom:0;width:0;border-left:1px dashed rgba(120,90,40,.35);z-index:0}
+  .zone{position:absolute;left:0;height:0;z-index:2;pointer-events:none}
+  .zone span{position:sticky;left:12px;display:inline-block;padding:3px 10px;border-radius:12px;font-size:.78rem;
+    font-weight:bold;color:#fff;letter-spacing:.04em;text-transform:uppercase}
+  .bar{position:absolute;height:44px;background:linear-gradient(#4a392a,#2f2318);z-index:3;border-radius:4px;
+    box-shadow:0 2px 8px rgba(0,0,0,.35)}
+  .bar .unit{position:sticky;left:8px;color:#d9c48f;font-size:.7rem;line-height:44px;margin-left:8px;
+    letter-spacing:.06em;pointer-events:none;display:none}
+  .yr-lbl{position:absolute;top:5px;transform:translateX(-50%);font-size:.72rem;color:#f1e6c8;font-family:Georgia,serif;
+    pointer-events:none}
+  .yr-lbl.big{font-weight:bold;font-size:.78rem;color:#fff}
+  .tick{position:absolute;top:0;width:1px;height:4px;background:#d9c48f;opacity:.7}
+  .stem{position:absolute;width:2px;z-index:1;opacity:.7}
+  .stem.pol{background:var(--red)} .stem.life{background:var(--gold)}
+  .stem.werk{background:#0e2f45} .stem.rede{background:#2d6a8e} .stem.brief{background:#6fb1d6}
+  .dot{position:absolute;width:12px;height:12px;border-radius:50%;transform:translate(-50%,-50%);z-index:4;
+    border:2px solid #f4ecd8}
+  .dot.pol{background:var(--red)} .dot.werk{background:#0e2f45} .dot.rede{background:#2d6a8e} .dot.brief{background:#6fb1d6}
+  .dot.life{background:var(--gold);width:14px;height:14px}
+
+  .tile{position:absolute;perspective:1000px;z-index:5;cursor:pointer;outline:none}
+  .tile.flipped{z-index:30}
+  .tile:focus-visible .inner{box-shadow:0 0 0 3px #e8b84a}
+  .inner{position:relative;width:100%;height:100%;transition:transform .55s;transform-style:preserve-3d;border-radius:10px;
+    box-shadow:0 3px 10px rgba(40,25,10,.3)}
+  .tile.flipped .inner{transform:rotateY(180deg)}
+  .face{position:absolute;inset:0;border-radius:10px;backface-visibility:hidden;-webkit-backface-visibility:hidden;padding:12px 14px}
+  .front{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#fff}
+  .tile.pol .front{background:linear-gradient(145deg,#a8392b,#6c2118)}
+  .tile.werk .front{background:linear-gradient(145deg,#1b4260,#0b2233)}
+  .tile.rede .front{background:linear-gradient(145deg,#4a8db3,#2d6a8e)}
+  .tile.brief .front{background:linear-gradient(145deg,#b5dcf1,#82bfe0);color:#0e2f45}
+  .tile.brief .front .yr{background:rgba(14,47,69,.15)}
+  .front .yr{font-size:.76rem;letter-spacing:.06em;background:rgba(255,255,255,.2);border-radius:10px;padding:2px 10px;margin-bottom:10px}
+  .front h3{margin:0;font-size:1.08rem;line-height:1.25}
+  .front .hint{position:absolute;bottom:8px;right:12px;font-size:.68rem;opacity:.75}
+  .back{transform:rotateY(180deg);background:#fffdf6;overflow:auto;font-size:.8rem;line-height:1.42;padding:10px 12px}
+  .tile.pol .back{border:2px solid var(--red)}
+  .tile.werk .back{border:2px solid #0e2f45}
+  .tile.rede .back{border:2px solid #2d6a8e}
+  .tile.brief .back{border:2px solid #6fb1d6}
+  .back h4{margin:0 0 4px;font-size:.84rem}
+  .tile.pol .back h4{color:var(--red)} .tile.werk .back h4{color:#0e2f45}
+  .tile.rede .back h4{color:#2d6a8e}
+  .tile.brief .back h4{color:#3f8db8}
+  .back p{margin:0}
+  .back em{font-style:italic}
+  .life{position:absolute;z-index:5;background:#fbf3dc;border:1.5px solid var(--gold);border-radius:6px;padding:3px 7px;
+    font-size:.74rem;line-height:1.25;text-align:center}
+  .life b{display:block;font-size:.78rem}
+  .life small{color:#6b5a45}
+  @media (max-width:600px){ header h1{font-size:1.15rem} }
+</style>
+</head>
+<body>
+<header>
+  <h1>Cicero – Leben und Werk im Zeitstrahl <small>106–43 v. Chr.</small></h1>
+  <p>Klicke auf eine Kachel, um sie umzudrehen. Zeitstrahl verschieben: mit gedrückter Maustaste ziehen, wischen oder scrollen. In Jahren mit viel Geschehen ist die Zeitachse gedehnt.</p>
+</header>
+<div class="toolbar">
+  <div class="legend">
+    <span><i style="background:var(--red)"></i>Politik in Rom</span>
+    <span><i style="background:var(--gold)"></i>Ciceros Lebensstationen</span>
+    <span><i style="background:#0e2f45"></i>Schriften</span>
+    <span><i style="background:#2d6a8e"></i>Reden</span>
+    <span><i style="background:#6fb1d6"></i>Briefe</span>
+  </div>
+  <div class="sep"></div>
+  <div class="jump" id="jump"><span>Springe zu:</span></div>
+  <button id="flipAll">Alle umdrehen</button>
+  <button id="resetAll">Alle zurück</button>
+</div>
+<div id="scroller"><div id="stage"><div id="eras"></div><div id="canvas"></div></div></div>
+
+<script>
+/* ---------- Daten ---------- */
+// t = Jahr v. Chr. mit Bruchteil (z. B. 43,79 = Mitte März 44 v. Chr.); kleinere Zahl = später
+
+const POL = [
+ {t:104, label:'107–100 v. Chr.', title:'Marius und die Krise der Republik',
+  text:'Der <em>homo novus</em> Marius wird mehrfach Konsul (107, 104–100) und führt Berufssoldaten ins Heer ein. Soldaten binden sich nun an ihren Feldherrn – die Grundlage der späteren Bürgerkriege. Marius stammt wie Cicero aus der Gegend von Arpinum. 106 wird Cicero geboren.'},
+ {t:90, label:'91–88 v. Chr.', title:'Bundesgenossenkrieg',
+  text:'Die italischen Bundesgenossen erheben sich, weil sie das römische Bürgerrecht fordern. Rom gibt schrittweise nach (<em>lex Iulia</em> 90, <em>lex Plautia Papiria</em> 89). Cicero leistet 89 Militärdienst im Stab des Cn. Pompeius Strabo, des Vaters des späteren Pompeius.'},
+ {t:85, label:'88–82 v. Chr.', title:'Bürgerkrieg Marius – Sulla',
+  text:'88 marschiert Sulla erstmals mit seinem Heer auf Rom. Während er gegen Mithridates kämpft, herrschen Cinna und Marius in der Stadt (Mordwelle 87). 82 siegt Sulla an der Porta Collina. Der junge Cicero studiert in dieser Zeit Rhetorik, Recht und Philosophie.'},
+ {t:81, label:'82–79 v. Chr.', title:'Sullas Diktatur und Proskriptionen',
+  text:'Sulla lässt sich zum <em>dictator legibus scribundis et rei publicae constituendae</em> ernennen, setzt Gegner auf Proskriptionslisten und stärkt den Senat (Volkstribunen entmachtet). Cicero verteidigt 80 den Sextus Roscius und greift damit Sullas Günstling Chrysogonus an – ein riskanter Schritt.'},
+ {t:70, label:'70 v. Chr.', title:'Konsulat von Pompeius und Crassus',
+  text:'Beide heben Sullas Beschränkungen der Volkstribunen auf; die <em>lex Aurelia</em> besetzt die Geschworenengerichte wieder mit Senatoren, Rittern und <em>tribuni aerarii</em>. In dieser Reformzeit läuft der Verres-Prozess – Cicero profiliert sich als Anwalt der Provinzbewohner.'},
+ {t:66, label:'66 v. Chr.', title:'Lex Manilia – Sonderkommando für Pompeius',
+  text:'Der Volkstribun Manilius beantragt, Pompeius den Oberbefehl gegen Mithridates zu übertragen. Cicero (Prätor) unterstützt das Gesetz in seiner ersten großen Volksrede. Außerordentliche Kommandos schwächen langfristig die republikanische Ordnung.'},
+ {t:62.3, label:'63–62 v. Chr.', title:'Catilinarische Verschwörung',
+  text:'Konsul Cicero deckt Catilinas Umsturzplan auf (8. Nov. 63: erste Senatsrede) und erreicht das <em>senatus consultum ultimum</em>. Am 5. Dez. werden fünf Mitverschwörer ohne Volksgericht hingerichtet; Anfang 62 fällt Catilina bei Pistoria. Die Hinrichtungen werden Cicero später zum Verhängnis.'},
+ {t:59.6, label:'60 v. Chr.', title:'Erstes Triumvirat',
+  text:'Caesar, Pompeius und Crassus schließen ein inoffizielles Bündnis; Caesar wird 59 Konsul und setzt Ackergesetze und die Versorgung der Veteranen des Pompeius durch. Cicero lehnt eine Beteiligung ab und verliert an politischem Einfluss, hält aber an der <em>concordia ordinum</em> fest.'},
+ {t:57.8, label:'58–57 v. Chr.', title:'Clodius und Ciceros Verbannung',
+  text:'Der Volkstribun Clodius setzt ein Gesetz durch, das jeden bedroht, der römische Bürger ohne Urteil hinrichten ließ – gemeint sind die Catilinarier. Cicero verlässt im März 58 Rom, sein Haus wird zerstört. 57 holt ihn ein Senatsbeschluss unter großem Jubel zurück.'},
+ {t:55.7, label:'56 v. Chr.', title:'Konferenz von Luca',
+  text:'Die Triumvirn erneuern ihr Bündnis (Konsulat 55 für Pompeius und Crassus, Caesars Kommando in Gallien wird verlängert). Cicero wird zur öffentlichen Unterstützung gedrängt (Rede <em>De provinciis consularibus</em>) – für ihn eine politische Demütigung.'},
+ {t:51.9, label:'52 v. Chr.', title:'Clodius’ Tod, Pompeius <em>consul sine collega</em>',
+  text:'Bei Straßenkämpfen zwischen den Banden des Clodius und des Milo wird Clodius getötet (Jan. 52); die Kurie brennt. Pompeius wird Alleinkonsul und stellt Ordnung her. Cicero verteidigt Milo ohne Erfolg: Milo geht ins Exil nach Massilia.'},
+ {t:48.97, label:'Jan. 49 v. Chr.', title:'Caesar überschreitet den Rubikon',
+  text:'Nach dem Scheitern der Verhandlungen dringt Caesar mit seinem Heer in Italien ein. Pompeius und viele Senatoren verlassen Rom. Cicero zögert lange und folgt Pompeius dann nach Griechenland – aus Pflichtgefühl, nicht aus Überzeugung.'},
+ {t:47.4, label:'48–47 v. Chr.', title:'Pharsalos und Begnadigung',
+  text:'Caesar siegt am 9. Aug. 48 bei Pharsalos; Pompeius wird in Ägypten ermordet. Cicero wartet in Brundisium, bis Caesar ihn 47 begnadigt. Er kehrt nach Rom zurück, politisch aber weitgehend ausgeschaltet.'},
+ {t:45.73, label:'46 v. Chr.', title:'Thapsus, Cato und Caesars Alleinherrschaft',
+  text:'Nach Caesars Sieg bei Thapsus nimmt sich Cato in Utica das Leben – ein Symbol der republikanischen <em>libertas</em>. Caesar wird für zehn Jahre Diktator, Anfang 44 auf Lebenszeit. Cicero zieht sich ins Schreiben und in die Philosophie zurück.'},
+ {t:43.79, label:'15. März 44 v. Chr.', title:'Die Iden des März',
+  text:'Brutus, Cassius und andere ermorden Caesar. Cicero war nicht eingeweiht, begrüßt die Tat aber und bedauert, dass Antonius nicht ebenfalls getötet wurde. Der Ausgleich scheitert, Antonius gewinnt die Oberhand; Cicero verlässt im Sommer Rom.'},
+ {t:42.2, label:'43 v. Chr.', title:'Mutina und Zweites Triumvirat',
+  text:'Antonius wird im Frühjahr bei Mutina geschlagen, doch im Herbst verbünden sich Octavian, Antonius und Lepidus (<em>lex Titia</em>, 27. Nov.). Auf der Proskriptionsliste steht Cicero ganz oben; am 7. Dez. wird er bei Formiae getötet.'}
+];
+
+const WORKS = [
+ {t:84, label:'ca. 84 v. Chr.', title:'De inventione', type:'werk',
+  text:'Rhetorisches Lehrbuch der Jugendzeit über die Stoffauffindung (<em>inventio</em>) nach griechischen Vorbildern. Cicero hielt es später für unreif und ersetzte es durch <em>De oratore</em>.'},
+ {t:80.5, label:'81–80 v. Chr.', title:'Erste Gerichtsreden', type:'rede',
+  text:'<em>Pro Quinctio</em> (Zivilprozess) und <em>Pro Sexto Roscio Amerino</em>: Ein Mann wird fälschlich des Vatermordes angeklagt. Cicero deckt die Machenschaften um beschlagnahmte Proskriptionsgüter auf und gewinnt den Prozess.'},
+ {t:69.5, label:'70 v. Chr.', title:'In Verrem', type:'rede',
+  text:'Anklage gegen den Statthalter Siziliens, C. Verres, wegen Erpressung (<em>de repetundis</em>). Nach der <em>actio prima</em> geht Verres ins Exil; die fünf Bücher der <em>actio secunda</em> wurden nur veröffentlicht. Bekannt: Kunstraub, Fall des Gavius („<em>civis Romanus sum</em>“).'},
+ {t:65.6, label:'66 v. Chr.', title:'De imperio Cn. Pompei', type:'rede',
+  text:'Auch <em>Pro lege Manilia</em> genannt. Cicero preist Pompeius mit den vier Feldherrntugenden (<em>scientia rei militaris, virtus, auctoritas, felicitas</em>) und fordert das Kommando gegen Mithridates. Beispiel für eine politische Rede (<em>genus deliberativum</em>).'},
+ {t:62.2, label:'63 v. Chr.', title:'In Catilinam I–IV', type:'rede',
+  text:'Vier Reden gegen Catilina: I (8. Nov., Senat: „<em>Quo usque tandem …</em>“), II und III (Volk), IV (5. Dez., Senat, Strafmaß). Mittel: Invektive und Selbstdarstellung als Retter des Staates.'},
+ {t:61.6, label:'62 v. Chr.', title:'Pro Archia poeta', type:'rede',
+  text:'Verteidigung des griechischen Dichters Archias, dessen römisches Bürgerrecht angezweifelt wird. Berühmter Exkurs über den Wert von Dichtung, Bildung (<em>studia humanitatis</em>) und Ruhm.'},
+ {t:55.65, label:'56 v. Chr.', title:'Pro Caelio', type:'rede',
+  text:'Verteidigung des jungen M. Caelius Rufus, hinter dessen Anklage Clodia steht. Witzige Rede mit Anleihen bei der Komödie und der Prosopopoiie des Appius Claudius Caecus.'},
+ {t:54.2, label:'55 v. Chr.', title:'De oratore', type:'werk',
+  text:'Dialog in drei Büchern (fiktives Gespräch 91 v. Chr. mit L. Crassus und M. Antonius). Ideal des <em>orator perfectus</em>: Der Redner braucht umfassende Bildung. Grundlage des römischen Bildungsideals der <em>humanitas</em>.'},
+ {t:52.3, label:'54–51 v. Chr.', title:'De re publica & De legibus', type:'werk',
+  text:'<em>De re publica</em>: Dialog im Scipionenkreis (129 v. Chr.) über die beste Verfassung (Mischverfassung), den Staat als <em>res populi</em> und das <em>Somnium Scipionis</em> (Buch 6). <em>De legibus</em>: ideale Gesetze auf Grundlage des Naturrechts.'},
+ {t:51.7, label:'52 v. Chr.', title:'Pro Milone', type:'rede',
+  text:'Verteidigung des Milo, der Clodius getötet hatte. Die Verhandlung fand unter militärischer Bewachung statt; Cicero soll verunsichert gewesen sein. Die überlieferte Fassung ist eine später ausgearbeitete Musterrede (Notwehr, Gemeinwohl).'},
+ {t:41.7, label:'68–43 v. Chr.', title:'Briefe', type:'brief',
+  text:'Rund 900 erhaltene Briefe: <em>Epistulae ad Atticum</em> (16 Bücher), <em>ad Familiares</em> (16), <em>ad Quintum fratrem</em>, <em>ad Brutum</em>. Sie zeigen Politik, Alltag und Gefühle ungeschönt und sind die wichtigste Quelle für die späte Republik.'},
+ {t:45.9, label:'46 v. Chr.', title:'Brutus & Orator', type:'werk',
+  text:'<em>Brutus</em>: Geschichte der römischen Beredsamkeit. <em>Orator</em>: Idealbild des Redners und die drei Stilarten (<em>genus humile, medium, grande</em>). Anlass: der Streit um Attizismus und Asianismus.'},
+ {t:45.3, label:'46 v. Chr.', title:'Pro Marcello', type:'rede',
+  text:'Dankesrede an Caesar im Senat für die Begnadigung des Pompeianers M. Marcellus. Cicero lobt Caesars <em>clementia</em> und mahnt ihn zugleich, die Republik wiederherzustellen.'},
+ {t:44.65, label:'45 v. Chr.', title:'Hortensius & Academica', type:'werk',
+  text:'<em>Hortensius</em> (verloren): Werbeschrift für die Philosophie, die später Augustinus beeindruckt. <em>Academica</em>: erkenntnistheoretische Skepsis der Neuen Akademie (Wahrscheinliches statt Gewissheit).'},
+ {t:44.3, label:'45 v. Chr.', title:'De finibus & Tusculanae disputationes', type:'werk',
+  text:'<em>De finibus bonorum et malorum</em>: Was ist das höchste Gut? (Epikureer, Stoiker, Peripatetiker). <em>Tusculanae disputationes</em>: fünf Bücher über Tod, Schmerz, Leidenschaften und Glück – entstanden nach dem Tod der Tochter Tullia.'},
+ {t:43.95, label:'45–44 v. Chr.', title:'De natura deorum & De divinatione', type:'werk',
+  text:'Epikureer, Stoiker und Akademiker streiten über Existenz und Wirken der Götter. <em>De divinatione</em> prüft die Wahrsagekunst; Cicero, selbst Augur, bleibt skeptisch.'},
+ {t:43.5, label:'44 v. Chr.', title:'Cato Maior & Laelius', type:'werk',
+  text:'<em>Cato Maior de senectute</em>: Der alte Cato verteidigt das Alter gegen vier Vorwürfe. <em>Laelius de amicitia</em>: Echte Freundschaft setzt Tugend (<em>virtus</em>) voraus. Beide sind Atticus gewidmet.'},
+ {t:43.12, label:'44 v. Chr.', title:'De officiis', type:'werk',
+  text:'Pflichtenlehre in drei Büchern für den Sohn Marcus, der in Athen studiert. Leitidee: Das sittlich Gute (<em>honestum</em>) und das Nützliche (<em>utile</em>) können nicht wirklich im Konflikt stehen. Stark prägend für die europäische Ethik.'},
+ {t:42.85, label:'Sept. 44 – Apr. 43 v. Chr.', title:'Philippicae', type:'rede',
+  text:'14 Reden gegen Antonius, benannt nach den Philippika des Demosthenes. Cicero drängt den Senat zum Widerstand und stützt Octavian. Politisch wirkungsvoll, persönlich fatal: Sie führten zur Proskription.'}
+];
+
+const LIFE = [
+ {t:106,  name:'Geburt in Arpinum', sub:'3. Jan. 106 v. Chr.'},
+ {t:89,   name:'Militärdienst', sub:'89 · 17 J.'},
+ {t:78,   name:'Bildungsreise: Athen, Rhodos', sub:'79–77 · 27 J.'},
+ {t:75,   name:'Quästor in Sizilien', sub:'75 · 31 J.'},
+ {t:69.5, name:'Verres-Prozess', sub:'70 · 36 J.'},
+ {t:69,   name:'Ädil', sub:'69 · 37 J.'},
+ {t:66,   name:'Prätor', sub:'66 · 40 J.'},
+ {t:63,   name:'Konsul', sub:'63 · 43 J.'},
+ {t:57.8, name:'Exil (Thessalonike)', sub:'58 · 48 J.'},
+ {t:56.3, name:'Rückkehr nach Rom', sub:'Sept. 57 · 49 J.'},
+ {t:53,   name:'Augur', sub:'53 · 53 J.'},
+ {t:51.5, name:'Statthalter in Kilikien', sub:'51–50 · 55 J.'},
+ {t:46.3, name:'Begnadigung durch Caesar', sub:'47 · 59 J.'},
+ {t:44.88,name:'Tod der Tochter Tullia', sub:'Febr. 45 · 61 J.'},
+ {t:42.07,name:'Ermordung bei Formiae', sub:'7. Dez. 43 · 62 J.'}
+];
+
+const ERAS = [
+ {from:108,  to:80,   name:'Jugend und Ausbildung', color:'#7a6a3a'},
+ {from:80,   to:64,   name:'Aufstieg: cursus honorum', color:'#4f7a4a'},
+ {from:64,   to:58,   name:'Konsulat und Triumvirat', color:'#a2672a'},
+ {from:58,   to:49,   name:'Exil und Krisenjahre', color:'#6b4a82'},
+ {from:49,   to:43.79,name:'Bürgerkrieg und Caesars Diktatur', color:'#8c2f1f'},
+ {from:43.79,to:42,   name:'Kampf gegen Antonius', color:'#2b2118'}
+];
+
+/* ---------- Zeitachse (abschnittsweise gedehnt) ---------- */
+// [Startjahr v. Chr., Pixel pro Jahr bis zum nächsten Eintrag]
+const BP = [[108,20],[90,36],[79,24],[71,130],[65,150],[58,100],[50,140],[47,300],[42,300],[41,0]];
+const X0 = 90, END = 41;
+function X(t){
+  let x = X0;
+  for(let i=0;i<BP.length-1;i++){
+    const a=BP[i][0], r=BP[i][1], b=BP[i+1][0];
+    if(t>=b) return x+(a-t)*r;
+    x += (a-b)*r;
+  }
+  return x;
+}
+function ppy(t){
+  for(let i=0;i<BP.length-1;i++) if(t>=BP[i+1][0]) return BP[i][1];
+  return 300;
+}
+
+/* ---------- Anordnung ohne Überlappung ---------- */
+function pack(items, w, gap){
+  const placed=[]; items.sort((a,b)=>a.x-b.x);
+  const offs=[-w/2,-w/2-60,-w/2+60,-w/2-110,-w/2+110,-w+26,-26];
+  function attempt(it, strict, maxLane){
+    for(let lane=0; lane<maxLane; lane++){
+      for(const o of offs){
+        const left=it.x+o, right=left+w;
+        if(left<10) continue;
+        if(it.x<left+14 || it.x>right-14) continue;
+        let bad=false;
+        for(const p of placed){
+          if(p.lane===lane){ if(left<p.right+gap && right>p.left-gap){bad=true;break;} }
+          else if(strict){
+            if(p.lane<lane){ if(it.x>p.left-8 && it.x<p.right+8){bad=true;break;} }
+            else { if(p.x>left-8 && p.x<right+8){bad=true;break;} }
+          }
+        }
+        if(!bad){ it.left=left; it.lane=lane; placed.push({left,right,lane,x:it.x}); return true; }
+      }
+    }
+    return false;
+  }
+  for(const it of items){
+    // erst sauber (Verbindungslinie läuft nicht hinter fremden Kacheln), sonst ohne diese Bedingung
+    if(!attempt(it,true,4)) attempt(it,false,40);
+  }
+  return placed.reduce((m,p)=>Math.max(m,p.lane+1),0);
+}
+
+/* ---------- Aufbau ---------- */
+const TW=240, TH=205, GAPY=18, LW=150, LH=42;
+const scroller=document.getElementById('scroller');
+const canvas=document.getElementById('canvas');
+const erasEl=document.getElementById('eras');
+
+function el(tag, cls, css, html){
+  const e=document.createElement(tag);
+  if(cls) e.className=cls;
+  if(css) Object.assign(e.style, css);
+  if(html!==undefined) e.innerHTML=html;
+  return e;
+}
+const px=v=>v+'px';
+
+let AXIS_Y=0;
+function build(){
+  const W = Math.round(X(END))+220;
+  document.getElementById('stage').style.width=px(W);
+  erasEl.style.width=px(W);
+  canvas.style.width=px(W);
+
+  POL.forEach(p=>p.x=X(p.t));
+  WORKS.forEach(p=>p.x=X(p.t));
+  LIFE.forEach(p=>p.x=X(p.t));
+  const nPol=pack(POL,TW,14), nWork=pack(WORKS,TW,14), nLife=pack(LIFE,LW,8);
+
+  const top0=44;
+  const polH=nPol*(TH+GAPY);
+  const ay=top0+polH+16; AXIS_Y=ay;
+  const barH=44;
+  const lifeTop=ay+barH+16;
+  const lifeH=nLife*(LH+8);
+  const workTop=lifeTop+lifeH+26;
+  const H=workTop+nWork*(TH+GAPY)+30;
+  canvas.style.height=px(H);
+
+  // Epochenband + Trennlinien
+  ERAS.forEach(e=>{
+    const x1=X(e.from), x2=X(e.to);
+    const d=el('div','era',{width:px(x2-x1),background:e.color},'<span>'+e.name+'</span>');
+    erasEl.appendChild(d);
+    if(e.from!==108) canvas.appendChild(el('div','divider',{left:px(x1)}));
+  });
+  erasEl.firstChild.style.marginLeft=px(X(108));
+  erasEl.firstChild.style.width=px(X(80)-X(108));
+
+  // Zonenüberschriften
+  const zone=(y,txt,color)=>{
+    const z=el('div','zone',{top:px(y),width:px(W)},'<span style="background:'+color+'">'+txt+'</span>');
+    canvas.appendChild(z);
+  };
+  zone(top0-34,'Politische Ereignisse in Rom','var(--red)');
+  zone(lifeTop-12,'Ciceros Lebensstationen','var(--gold)');
+  zone(workTop-30,'Ciceros wichtigste Werke','var(--blue)');
+
+  // Zeitachse
+  const bar=el('div','bar',{left:px(X0-50),top:px(ay),width:px(X(END)-X0+100)});
+  canvas.appendChild(bar);
+  for(let y=107;y>=42;y--){
+    const x=X(y)-(X0-50);
+    const show = ppy(y)>=60 || y%5===0;
+    bar.appendChild(el('div','tick',{left:px(x)}));
+    if(show) bar.appendChild(el('div','yr-lbl'+(y%10===0?' big':''),{left:px(x)},String(y)));
+  }
+  bar.appendChild(el('div','yr-lbl',{left:px(X(106)-(X0-50)),top:'24px',fontSize:'.62rem',color:'#d9c48f'},'v. Chr.'));
+
+  // Politik oben
+  POL.forEach(it=>{
+    const bottom=top0+(nPol-1-it.lane)*(TH+GAPY)+TH;
+    const topY=bottom-TH;
+    canvas.appendChild(el('div','stem pol',{left:px(it.x-1),top:px(bottom),height:px(ay-bottom)}));
+    canvas.appendChild(el('div','dot pol',{left:px(it.x),top:px(ay)}));
+    canvas.appendChild(tile(it,'pol',it.left,topY));
+  });
+  // Werke unten
+  WORKS.forEach(it=>{
+    const topY=workTop+it.lane*(TH+GAPY);
+    canvas.appendChild(el('div','stem '+it.type,{left:px(it.x-1),top:px(ay+barH),height:px(topY-ay-barH)}));
+    canvas.appendChild(el('div','dot '+it.type,{left:px(it.x),top:px(ay+barH)}));
+    canvas.appendChild(tile(it,'work '+it.type,it.left,topY));
+  });
+  // Lebensstationen
+  LIFE.forEach(it=>{
+    const topY=lifeTop+it.lane*(LH+8);
+    canvas.appendChild(el('div','stem life',{left:px(it.x-1),top:px(ay+barH-14),height:px(topY-(ay+barH-14))}));
+    canvas.appendChild(el('div','dot life',{left:px(it.x),top:px(ay+barH-14)}));
+    canvas.appendChild(el('div','life',{left:px(it.left),top:px(topY),width:px(LW),height:px(LH)},
+      '<b>'+it.name+'</b><small>'+it.sub+'</small>'));
+  });
+
+  // Sprungmarken
+  const jump=document.getElementById('jump');
+  ERAS.forEach(e=>{
+    const b=el('button',null,null,e.name);
+    b.onclick=()=>scroller.scrollTo({left:Math.max(0,X(e.from)-60),behavior:'smooth'});
+    jump.appendChild(b);
+  });
+
+  // Start: Achse vertikal mittig
+  scroller.scrollTop=Math.max(0, ay+30-(scroller.clientHeight-30)/2);
+}
+
+function tile(it,kind,left,top){
+  const t=el('div','tile '+kind,{left:px(left),top:px(top),width:px(TW),height:px(TH)});
+  t.tabIndex=0; t.setAttribute('role','button');
+  t.setAttribute('aria-label',it.title.replace(/<[^>]+>/g,'')+' – Karte umdrehen');
+  t.innerHTML='<div class="inner"><div class="face front"><span class="yr">'+it.label+'</span><h3>'+it.title+
+    '</h3><span class="hint">↻ umdrehen</span></div><div class="face back"><h4>'+it.title+'</h4><p>'+it.text+'</p></div></div>';
+  t.addEventListener('click',()=>{ if(!dragged) t.classList.toggle('flipped'); });
+  t.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){e.preventDefault();t.classList.toggle('flipped');} });
+  return t;
+}
+
+/* ---------- Ziehen mit der Maus ---------- */
+let dragged=false, down=false, sx=0, sy=0, sl=0, st=0;
+scroller.addEventListener('pointerdown',e=>{
+  if(e.pointerType!=='mouse') return;
+  down=true; dragged=false; sx=e.clientX; sy=e.clientY; sl=scroller.scrollLeft; st=scroller.scrollTop;
+});
+window.addEventListener('pointermove',e=>{
+  if(!down) return;
+  const dx=e.clientX-sx, dy=e.clientY-sy;
+  if(Math.abs(dx)>5||Math.abs(dy)>5){ dragged=true; scroller.classList.add('dragging'); }
+  if(dragged){ scroller.scrollLeft=sl-dx; scroller.scrollTop=st-dy; }
+});
+window.addEventListener('pointerup',()=>{
+  down=false; scroller.classList.remove('dragging');
+  setTimeout(()=>{dragged=false;},0);
+});
+
+document.getElementById('flipAll').onclick=()=>document.querySelectorAll('.tile').forEach(t=>t.classList.add('flipped'));
+document.getElementById('resetAll').onclick=()=>document.querySelectorAll('.tile').forEach(t=>t.classList.remove('flipped'));
+
+build();
+</script>
+</body>
+</html>
